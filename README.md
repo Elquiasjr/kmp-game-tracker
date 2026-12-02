@@ -11,6 +11,14 @@ App de demonstração de **Kotlin Multiplatform** e **Compose Multiplatform**: u
 - **Biblioteca:** marque jogos como *Quero jogar*, *Jogando*, *Zerado* ou *Abandonado*; a lista atualiza sozinha.
 - **Offline:** tudo o que já foi visto fica salvo no banco local e continua disponível sem rede.
 
+## Capturas de tela
+
+App rodando no simulador do iPhone 17 Pro (iOS 26), a partir do mesmo código compartilhado das outras plataformas:
+
+| Descobrir | Detalhes | Biblioteca |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/ios-descobrir.png" alt="Tela Descobrir no iOS, com a lista de jogos" width="240"> | <img src="docs/screenshots/ios-detalhes.png" alt="Tela de detalhes de The Witcher 3 no iOS, com o status Jogando marcado" width="240"> | <img src="docs/screenshots/ios-biblioteca.png" alt="Tela Biblioteca no iOS, com The Witcher 3 marcado como Jogando" width="240"> |
+
 ## Download
 
 Baixe a versão mais recente na aba [Releases](https://github.com/Elquiasjr/kmp-game-tracker/releases):
