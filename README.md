@@ -7,7 +7,7 @@ App de demonstração de **Kotlin Multiplatform** e **Compose Multiplatform**: u
 ## Funcionalidades
 
 - **Descobrir:** busca de jogos na RAWG com *debounce* e grade adaptativa (2 colunas no celular, várias no desktop).
-- **Detalhes:** capa, data de lançamento, notas, gêneros e descrição.
+- **Detalhes:** capa, data de lançamento, notas, gêneros, descrição, compartilhamento e site oficial do jogo.
 - **Biblioteca:** marque jogos como *Quero jogar*, *Jogando*, *Zerado* ou *Abandonado*; a lista atualiza sozinha.
 - **Offline:** tudo o que já foi visto fica salvo no banco local e continua disponível sem rede.
 
@@ -15,23 +15,25 @@ App de demonstração de **Kotlin Multiplatform** e **Compose Multiplatform**: u
 
 | Recurso da tecnologia | Onde ver no código |
 |---|---|
-| Código comum + source sets por plataforma | `composeApp/src/commonMain`, `androidMain`, `iosMain`, `jvmMain` |
+| Código comum + source sets por plataforma | `shared/src/commonMain`, `androidMain`, `iosMain`, `jvmMain` |
 | `expect` / `actual` | `Platform.kt` e `Platform.*.kt`; `AppDatabaseConstructor` |
 | Interop com APIs nativas | `UIDevice` (iOS), `Build` (Android), `NSFileManager` (iOS) |
+| Recurso nativo por interface + injeção | `platform/ShareService.kt` e `*ShareService.kt` |
+| Views nativas dentro do Compose | `ui/website/GameWebsite*.kt` (WebView, WKWebView) |
 | UI compartilhada (Compose Multiplatform + Material 3) | `App.kt`, `ui/` |
 | Navegação type-safe | `navigation/Routes.kt`, `App.kt` |
 | ViewModel + `StateFlow` | `ui/*/…ViewModel.kt` |
-| Rede (Ktor + kotlinx.serialization) | `data/remote/RawgApi.kt`, `Dtos.kt` |
-| Banco local reativo (Room KMP + SQLite empacotado) | `data/local/` |
+| Rede (Ktor + kotlinx.serialization) | `data/remote/HttpClient.kt`, `RawgApi.kt`, `Dtos.kt` |
+| Banco local reativo (Room 3 + SQLite empacotado) | `data/local/` |
 | Offline-first (fonte única de verdade) | `data/GameRepository.kt` |
 | Injeção de dependências (Koin) | `di/Koin.kt` e `di/PlatformModule.*.kt` |
 | Imagens (Coil 3) | `ui/components/GameCard.kt`, `App.kt` |
-| Testes em `commonTest` com `MockEngine` | `composeApp/src/commonTest` |
+| Testes (MockEngine, Room em memória, ViewModel, Koin, interface) | `shared/src/commonTest` e `shared/src/jvmTest` |
 | CI | `.github/workflows/ci.yml` |
 
 ## Pré-requisitos
 
-- **JDK 17** ou mais recente.
+- **JDK 17** ou mais recente (os exemplos usam o 21).
 - **Android Studio** ou **IntelliJ IDEA** com o plugin *Kotlin Multiplatform*.
 - **Android SDK** (instalado pelo Android Studio) para rodar no Android.
 - **macOS com Xcode** apenas se quiser rodar no iOS.
@@ -51,20 +53,20 @@ Abra `local.properties` e coloque a sua chave:
 RAWG_API_KEY=sua_chave_aqui
 ```
 
-O arquivo `local.properties` está no `.gitignore`: a chave nunca vai para o GitHub. Durante o build, o Gradle gera a classe `Secrets` em `composeApp/build/generated` a partir dela. No CI, a chave pode vir da variável de ambiente `RAWG_API_KEY`.
+O arquivo `local.properties` está no `.gitignore`: a chave nunca vai para o GitHub. Durante o build, o Gradle gera a classe `Secrets` em `shared/build/generated` a partir dela. No CI, a chave pode vir da variável de ambiente `RAWG_API_KEY`.
 
 ## Executando
 
 **Desktop** (o jeito mais rápido; não precisa de emulador):
 
 ```bash
-./gradlew :composeApp:run        # no Windows: gradlew.bat :composeApp:run
+./gradlew :desktopApp:run        # no Windows: gradlew.bat :desktopApp:run
 ```
 
-**Android:** abra o projeto no Android Studio, escolha a configuração `composeApp` e um emulador/aparelho, e clique em *Run*. Pelo terminal:
+**Android:** abra o projeto no Android Studio, escolha a configuração `androidApp` e um emulador/aparelho, e clique em *Run*. Pelo terminal:
 
 ```bash
-./gradlew :composeApp:installDebug
+./gradlew :androidApp:installDebug
 ```
 
 **iOS** (somente macOS): abra `iosApp/iosApp.xcodeproj` no Xcode e rode em um simulador, ou use a configuração `iosApp` no Android Studio/IntelliJ.
@@ -72,11 +74,12 @@ O arquivo `local.properties` está no `.gitignore`: a chave nunca vai para o Git
 ## Testes
 
 ```bash
-./gradlew :composeApp:jvmTest      # rápido, roda os testes de commonTest na JVM
-./gradlew :composeApp:allTests     # todos os alvos disponíveis na sua máquina
+./gradlew :shared:jvmTest                  # rápido: testes comuns e de desktop na JVM
+./gradlew :shared:iosSimulatorArm64Test    # mesmos testes comuns no simulador (macOS)
+./gradlew :shared:allTests                 # todos os alvos disponíveis na sua máquina
 ```
 
-Os testes usam o `MockEngine` do Ktor com um JSON de exemplo da RAWG, então **não precisam de internet nem da chave da API**. Eles verificam que a chave e os parâmetros vão em cada requisição, que campos desconhecidos do JSON são ignorados, que erros HTTP viram exceção e que os mapeamentos entre API, banco e UI estão corretos.
+Os testes usam o `MockEngine` do Ktor com um JSON de exemplo da RAWG, então **não precisam de internet nem da chave da API**. Eles cobrem as conversões (`MappersTest`), a rede (`RawgApiTest`), o repositório com Room em memória (`GameRepositoryTest`), o ViewModel da busca (`DiscoverViewModelTest`), os módulos do Koin (`KoinModulesTest`) e a interface (`GameCardTest` e `DetailScreenShareTest`).
 
 ### Teste manual do modo offline
 
@@ -88,23 +91,31 @@ Os testes usam o `MockEngine` do Ktor com um JSON de exemplo da RAWG, então **n
 ## Estrutura
 
 ```text
-composeApp/src/
-├── commonMain/kotlin/br/edu/utfpr/kmptracker/
-│   ├── App.kt                 # tema, navegação e Coil
-│   ├── Platform.kt            # expect fun platformName()
-│   ├── data/
-│   │   ├── remote/            # Ktor: RawgApi e DTOs
-│   │   ├── local/             # Room: entidades, DAO e banco
-│   │   ├── GameRepository.kt  # fonte única de verdade
-│   │   └── Mappers.kt
-│   ├── di/Koin.kt             # módulos de injeção
-│   ├── domain/Game.kt         # modelos da UI
-│   ├── navigation/Routes.kt
-│   └── ui/                    # telas e ViewModels
-├── commonTest/                # testes compartilhados
-├── androidMain/               # Activity, Application, actual do Android
-├── iosMain/                   # MainViewController, actual do iOS
-└── jvmMain/                   # main() do Desktop, actual da JVM
+kmp-game-tracker/
+├── shared/          # biblioteca KMP: lógica, telas e os actual de cada plataforma
+│   └── src/
+│       ├── commonMain/kotlin/br/edu/utfpr/kmptracker/
+│       │   ├── App.kt                 # tema, navegação e Coil
+│       │   ├── Platform.kt            # expect fun getPlatform()
+│       │   ├── data/
+│       │   │   ├── remote/            # Ktor: HttpClient, RawgApi e DTOs
+│       │   │   ├── local/             # Room 3: entidades, DAO e banco
+│       │   │   ├── GameRepository.kt  # fonte única de verdade
+│       │   │   └── Mappers.kt
+│       │   ├── di/Koin.kt             # dataModule, uiModule e expect platformModule()
+│       │   ├── domain/Game.kt         # modelos da interface
+│       │   ├── navigation/Routes.kt
+│       │   ├── platform/ShareService.kt
+│       │   └── ui/                    # telas, ViewModels e GameWebsite
+│       ├── commonTest/                # testes que rodam no desktop e no iOS
+│       ├── jvmTest/                   # testes com Room em memória, Koin e telas
+│       ├── androidMain/               # actual, banco e ShareService do Android
+│       ├── iosMain/                   # MainViewController, KoinIos e actual do iOS
+│       └── jvmMain/                   # actual, banco e ShareService do desktop
+├── androidApp/      # MainActivity, Application e manifesto
+├── desktopApp/      # função main() e instaladores do desktop
+├── iosApp/          # projeto Xcode que exibe a interface compartilhada
+└── gradle/libs.versions.toml
 ```
 
 ## Arquitetura
@@ -120,7 +131,8 @@ A tela nunca lê direto da rede: ela observa consultas do Room, que são reativa
 ## Problemas comuns
 
 - **Lista sempre vazia e aviso de conexão:** confira a `RAWG_API_KEY` em `local.properties` e rode o build de novo.
-- **Erro de versão ao sincronizar o Gradle:** as versões estão em `gradle/libs.versions.toml`. Compare com um projeto novo gerado em <https://kmp.jetbrains.com> e alinhe as versões de Kotlin, AGP e Compose Multiplatform.
+- **Erro de versão ao sincronizar o Gradle:** as versões estão em `gradle/libs.versions.toml`. Compare com um projeto novo gerado em <https://kmp.jetbrains.com> e alinhe as versões de Kotlin, AGP, Compose Multiplatform, Lifecycle e Navigation.
+- **iOS:** na primeira vez, abra `iosApp/iosApp.xcodeproj`, escolha o seu time em *Signing & Capabilities* (ou preencha `TEAM_ID` em `iosApp/Configuration/Config.xcconfig`).
 - **iOS não compila no Linux/Windows:** esperado; o alvo iOS exige macOS com Xcode.
 
 ## Licença
