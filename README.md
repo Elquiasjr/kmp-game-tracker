@@ -11,6 +11,19 @@ App de demonstração de **Kotlin Multiplatform** e **Compose Multiplatform**: u
 - **Biblioteca:** marque jogos como *Quero jogar*, *Jogando*, *Zerado* ou *Abandonado*; a lista atualiza sozinha.
 - **Offline:** tudo o que já foi visto fica salvo no banco local e continua disponível sem rede.
 
+## Download
+
+Baixe a versão mais recente na aba [Releases](https://github.com/Elquiasjr/kmp-game-tracker/releases):
+
+| Plataforma | Arquivo | Como instalar |
+|---|---|---|
+| Android | `kmp-game-tracker-vX.Y.Z.apk` | Abra o arquivo no celular e permita instalar apps de fontes desconhecidas. |
+| macOS | `.dmg` | Arraste o app para *Aplicativos*. Na primeira vez, clique com o botão direito e escolha **Abrir** (o app não é assinado pela Apple). |
+| Windows | `.msi` | Execute o instalador. Se o SmartScreen avisar, clique em **Mais informações → Executar assim mesmo**. |
+| Linux | `.deb` | `sudo apt install ./arquivo.deb` |
+
+O iOS não é distribuído por aqui: instalar em iPhone exige conta Apple Developer (TestFlight ou App Store). Para testar no simulador, siga a seção [Executando](#executando).
+
 ## O que cada parte demonstra
 
 | Recurso da tecnologia | Onde ver no código |
@@ -29,13 +42,13 @@ App de demonstração de **Kotlin Multiplatform** e **Compose Multiplatform**: u
 | Injeção de dependências (Koin) | `di/Koin.kt` e `di/PlatformModule.*.kt` |
 | Imagens (Coil 3) | `ui/components/GameCard.kt`, `App.kt` |
 | Testes (MockEngine, Room em memória, ViewModel, Koin, interface) | `shared/src/commonTest` e `shared/src/jvmTest` |
-| CI | `.github/workflows/ci.yml` |
+| CI e publicação de versões | `.github/workflows/ci.yml` e `release.yml` |
 
 ## Pré-requisitos
 
 - **JDK 17** ou mais recente (os exemplos usam o 21).
 - **Android Studio** ou **IntelliJ IDEA** com o plugin *Kotlin Multiplatform*.
-- **Android SDK** (instalado pelo Android Studio) para rodar no Android.
+- **Android SDK** com a plataforma **API 37** (o Gradle baixa sozinho na primeira compilação, ou instale pelo SDK Manager do Android Studio).
 - **macOS com Xcode** apenas se quiser rodar no iOS.
 - Uma **chave gratuita da RAWG**: crie uma conta em <https://rawg.io/apidocs>.
 
@@ -134,7 +147,19 @@ A tela nunca lê direto da rede: ela observa consultas do Room, que são reativa
 - **Erro de versão ao sincronizar o Gradle:** as versões estão em `gradle/libs.versions.toml`. Compare com um projeto novo gerado em <https://kmp.jetbrains.com> e alinhe as versões de Kotlin, AGP, Compose Multiplatform, Lifecycle e Navigation.
 - **iOS:** na primeira vez, abra `iosApp/iosApp.xcodeproj`, escolha o seu time em *Signing & Capabilities* (ou preencha `TEAM_ID` em `iosApp/Configuration/Config.xcconfig`).
 - **iOS não compila no Linux/Windows:** esperado; o alvo iOS exige macOS com Xcode.
+- **Erro de JDK ao rodar o Gradle:** se o Java padrão da máquina for muito novo, aponte o `JAVA_HOME` para um JDK 21 (por exemplo, `export JAVA_HOME=$(/usr/libexec/java_home -v 21)` no macOS) ou escolha o JDK 21 em *Settings → Build Tools → Gradle → Gradle JDK* no Android Studio.
+
+## Publicando uma versão
+
+O workflow `release.yml` gera o APK e os instaladores de desktop e cria a release automaticamente quando uma tag `v*` é enviada:
+
+```bash
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+Antes da primeira versão, cadastre a chave da RAWG em **Settings → Secrets and variables → Actions** com o nome `RAWG_API_KEY`; sem ela, os apps publicados não conseguem buscar jogos. Para uma nova versão, atualize antes `versionName`/`versionCode` em `androidApp/build.gradle.kts` e `packageVersion` em `desktopApp/build.gradle.kts`.
 
 ## Licença
 
-Código sob licença MIT. Os dados e imagens de jogos pertencem à RAWG e aos seus respectivos detentores, e seguem os [termos de uso da API](https://rawg.io/apidocs).
+Código sob [licença MIT](LICENSE). Os dados e imagens de jogos pertencem à RAWG e aos seus respectivos detentores, e seguem os [termos de uso da API](https://rawg.io/apidocs).
