@@ -2,21 +2,27 @@ name: CI
 
 on:
   push:
-    branches: [ main ]
+    branches: [main]
   pull_request:
 
 jobs:
-  test:
+  jvm-e-android:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 17
-      - uses: gradle/actions/setup-gradle@v4
-      # Os testes usam MockEngine: não precisam da chave real da RAWG.
-      - name: Testes (Desktop/JVM)
-        run: ./gradlew :composeApp:jvmTest
-      - name: Build Android (debug)
-        run: ./gradlew :composeApp:assembleDebug
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v6
+      # Os testes usam MockEngine e não precisam da chave real; o build do app usa a do secret, se houver.
+      - run: ./gradlew :shared:jvmTest :androidApp:assembleDebug
+        env:
+          RAWG_API_KEY: ${{ secrets.RAWG_API_KEY }}
+
+  ios:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v6
+      - run: ./gradlew :shared:iosSimulatorArm64Test
