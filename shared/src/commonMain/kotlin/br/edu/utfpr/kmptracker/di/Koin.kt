@@ -14,6 +14,7 @@ import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModel
 import org.koin.core.module.dsl.viewModelOf
 import org.koin.dsl.KoinAppDeclaration
+import org.koin.dsl.includes
 import org.koin.dsl.module
 
 /** Preenchido por cada plataforma: construtor do banco e serviços nativos. */
@@ -35,7 +36,7 @@ val uiModule = module {
 
 fun initKoin(config: KoinAppDeclaration? = null) {
     startKoin {
-        includes(config)
+        config?.let { includes(it) }
         modules(dataModule, uiModule, platformModule())
     }
 }
